@@ -1,0 +1,46 @@
+name: Deploy Polaris
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: polaris-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm --prefix frontend ci
+      - run: npm run build
+      - name: Generate wrangler config with bindings
+        env:
+          KV_ID: ${{ vars.POLARIS_KV_ID }}
+          D1_ID: ${{ vars.POLARIS_D1_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          raw = open('wrangler.jsonc').read()
+          raw = re.sub(r'//.*', '', raw)
+          cfg = json.loads(raw)
+          cfg['account_id'] = os.environ['CLOUDFLARE_ACCOUNT_ID']
+          cfg['kv_namespaces'] = [{'binding': 'CONFIG', 'id': os.environ['KV_ID']}]
+          cfg['d1_databases'] = [{'binding': 'DB', 'database_name': 'uptime-polaris', 'database_id': os.environ['D1_ID']}]
+          cfg['analytics_engine_datasets'] = [{'binding': 'UPTIME', 'dataset': 'uptime_polaris'}]
+          cfg['vars'] = {**cfg.get('vars', {}), 'UPTIME_DATASET': 'uptime_polaris', 'DATABASE_TYPE': 'd1'}
+          open('.wrangler-polaris.jsonc', 'w').write(json.dumps(cfg, indent=2))
+          PY
+      - run: npx wrangler deploy --config .wrangler-polaris.jsonc
+      - name: Set ADMIN_TOKEN secret
+        env:
+          ADMIN_TOKEN_VALUE: ${{ secrets.POLARIS_ADMIN_TOKEN }}
+        run: printf '%s' "$ADMIN_TOKEN_VALUE" | npx wrangler secret put ADMIN_TOKEN --config .wrangler-polaris.jsonc
