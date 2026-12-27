@@ -11,6 +11,8 @@ import { isMonitorHostname } from '../../../../../shared/monitor-hostname';
  * URL 的 userinfo/查询串可能含凭据；`host:port` 按 authority 解析，无法解析时不回显。
  */
 export function publicTarget(target: string, type: MonitorType): string {
+  // Local patch: never expose monitor target URLs on the public page.
+  return '';
   if (type === 'icmp') return isMonitorHostname(target) ? target : 'Invalid URL';
   if (type === 'http') {
     try {
