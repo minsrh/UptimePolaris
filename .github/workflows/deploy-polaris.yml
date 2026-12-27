@@ -35,6 +35,7 @@ jobs:
           cfg['account_id'] = os.environ['CLOUDFLARE_ACCOUNT_ID']
           cfg['kv_namespaces'] = [{'binding': 'CONFIG', 'id': os.environ['KV_ID']}]
           cfg['d1_databases'] = [{'binding': 'DB', 'database_name': 'uptime-polaris', 'database_id': os.environ['D1_ID']}]
+          cfg['r2_buckets'] = [{'binding': 'THEMES', 'bucket_name': 'uptime-polaris-themes'}]
           cfg['analytics_engine_datasets'] = [{'binding': 'UPTIME', 'dataset': 'uptime_polaris'}]
           cfg['vars'] = {**cfg.get('vars', {}), 'UPTIME_DATASET': 'uptime_polaris', 'DATABASE_TYPE': 'd1'}
           open('.wrangler-polaris.jsonc', 'w').write(json.dumps(cfg, indent=2))
